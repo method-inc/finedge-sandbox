@@ -1,0 +1,200 @@
+openapi: 3.0.3
+info:
+  title: FinEdge Accounts API
+  description: |
+    The FinEdge Accounts API provides access to account balances and transaction
+    history for the FinEdge fictional finance dashboard. Used as the backend
+    fixture for the training sandbox application.
+  version: 1.0.0
+
+servers:
+  - url: https://api.finedge-sandbox.internal/v1
+    description: Sandbox server
+
+paths:
+  /accounts/{accountId}:
+    get:
+      summary: Get account details
+      description: Returns the current balance and metadata for a single account.
+      operationId: getAccount
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            type: string
+          example: acc_001
+      responses:
+        '200':
+          description: Account data retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountData'
+              example:
+                accountId: acc_001
+                balance: 247856
+                currency: GBP
+        '401':
+          description: Unauthorized — missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Account not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Account not found
+
+  /accounts/{accountId}/transactions:
+    get:
+      summary: List transactions for an account
+      description: Returns a paginated list of transactions for the specified account, ordered by date descending.
+      operationId: listTransactions
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            type: string
+          example: acc_001
+        - name: limit
+          in: query
+          required: false
+          description: Maximum number of transactions to return. Defaults to 5, maximum 50.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 5
+          example: 10
+      responses:
+        '200':
+          description: Transaction list retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionListResponse'
+        '401':
+          description: Unauthorized — missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Account not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Account not found
+
+components:
+  schemas:
+    Currency:
+      type: string
+      enum:
+        - GBP
+        - USD
+        - EUR
+      description: ISO 4217 currency code
+
+    TransactionType:
+      type: string
+      enum:
+        - debit
+        - credit
+        - refund
+      description: The nature of the transaction
+
+    AccountData:
+      type: object
+      required:
+        - accountId
+        - balance
+        - currency
+      properties:
+        accountId:
+          type: string
+          description: Unique account identifier
+          example: acc_001
+        balance:
+          type: integer
+          description: Current account balance in minor units (pence). Positive values indicate funds available.
+          example: 247856
+        currency:
+          $ref: '#/components/schemas/Currency'
+
+    Transaction:
+      type: object
+      required:
+        - transactionId
+        - date
+        - description
+        - amountPence
+        - currency
+        - type
+        - reference
+      properties:
+        transactionId:
+          type: string
+          description: Unique transaction identifier
+          example: txn_001
+        date:
+          type: string
+          format: date
+          description: Date of the transaction (YYYY-MM-DD)
+          example: '2025-03-14'
+        description:
+          type: string
+          description: Human-readable description of the transaction
+          example: Salary — Method Inc
+        amountPence:
+          type: integer
+          description: Transaction amount in minor units (pence). Positive values are credits; negative values are debits.
+          example: 350000
+        currency:
+          $ref: '#/components/schemas/Currency'
+        type:
+          $ref: '#/components/schemas/TransactionType'
+        reference:
+          type: string
+          nullable: true
+          description: Optional payment reference string, or null if not provided
+          example: SAL-MAR-25
+
+    TransactionListResponse:
+      type: object
+      required:
+        - accountId
+        - retrievedAt
+        - transactions
+      properties:
+        accountId:
+          type: string
+          description: The account ID for which transactions were retrieved
+          example: acc_001
+        retrievedAt:
+          type: string
+          format: date-time
+          description: ISO 8601 datetime at which the response was generated
+          example: '2025-03-14T12:00:00.000Z'
+        transactions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Transaction'
+
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          description: Human-readable error message
+          example: Account not found
